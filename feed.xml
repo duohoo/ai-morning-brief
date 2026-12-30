@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
+     xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"
+     xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>AI日報</title>
+    <link>https://duohoo.github.io/ai-morning-brief/</link>
+    <atom:link href="https://duohoo.github.io/ai-morning-brief/feed.xml" rel="self" type="application/rss+xml"/>
+    <language>zh-tw</language>
+    <description>AI日報：每日 3 分鐘快速掌握 AI 科技新聞、台灣生活時事與天氣。</description>
+    <itunes:author>AI日報</itunes:author>
+    <itunes:explicit>false</itunes:explicit>
+    <itunes:image href="https://duohoo.github.io/ai-morning-brief/cover.png"/>
+    <image>
+      <url>https://duohoo.github.io/ai-morning-brief/cover.png</url>
+      <title>AI日報</title>
+      <link>https://duohoo.github.io/ai-morning-brief/</link>
+    </image>
+    <itunes:category text="News">
+      <itunes:category text="Daily News"/>
+    </itunes:category>
+    <lastBuildDate>Wed, 30 Dec 2026 08:00:00 +0800</lastBuildDate>
+    <item>
+      <title>2026/12/30（三）AI日報｜跨年天氣、元旦新制、AI投資新焦點</title>
+      <description>今日重點：跨年夜轉濕冷與元旦冷氣團、AI投資轉向非科技應用、2026 AI產品洗牌、2027元旦新制與台北跨年交通管制。</description>
+      <pubDate>Wed, 30 Dec 2026 08:00:00 +0800</pubDate>
+      <guid isPermaLink="false">2026-12-30.mp3</guid>
+      <enclosure url="https://duohoo.github.io/ai-morning-brief/episodes/2026-12-30.mp3" length="1081872" type="audio/mpeg"/>
+      <itunes:duration>03:00</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+    </item>
+  </channel>
+</rss>
