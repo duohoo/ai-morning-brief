@@ -19,7 +19,16 @@
     <itunes:category text="News">
       <itunes:category text="Daily News"/>
     </itunes:category>
-    <lastBuildDate>Wed, 30 Dec 2026 08:00:00 +0800</lastBuildDate>
+    <lastBuildDate>Thu, 31 Dec 2026 06:12:00 +0800</lastBuildDate>
+    <item>
+      <title>2026/12/31（四）AI日報｜跨年夜天氣轉雨、SpaceX蒸餾爭議、Google TPU與跨年銀行提醒</title>
+      <description>今日重點：跨年夜北東轉雨與元旦冷氣團、SpaceX與Anthropic模型蒸餾爭議、Google TPU 2027產能追平輝達、韓國加碼3.3萬顆GPU、全台跨年晚會交管與四銀行元旦合併暫停服務提醒。</description>
+      <pubDate>Thu, 31 Dec 2026 06:12:00 +0800</pubDate>
+      <guid isPermaLink="false">2026-12-31.mp3</guid>
+      <enclosure url="https://duohoo.github.io/ai-morning-brief/episodes/2026-12-31.mp3" length="956592" type="audio/mpeg"/>
+      <itunes:duration>02:39</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+    </item>
     <item>
       <title>2026/12/30（三）AI日報｜跨年天氣、元旦新制、AI投資新焦點</title>
       <description>今日重點：跨年夜轉濕冷與元旦冷氣團、AI投資轉向非科技應用、2026 AI產品洗牌、2027元旦新制與台北跨年交通管制。</description>
