@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Build a Traditional Chinese (Taiwan) morning briefing MP3, cover image, and Podcast RSS feed."""
+"""Build a Traditional Chinese (Taiwan) morning briefing MP3, cover image, RSS feed, and index.html."""
 
 import argparse
 import asyncio
 import datetime
 import email.utils
+import json
 import os
+import re
+import time
+import xml.etree.ElementTree as ET
 import xml.sax.saxutils as saxutils
 from pathlib import Path
 
@@ -15,22 +19,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 DEFAULT_VOICE = "zh-TW-HsiaoChenNeural"
 DEFAULT_RATE = "+8%"
-
-SAMPLE_SCRIPT = """早安！今天是2026年12月30日，星期三，歡迎收聽你的專屬《早安簡報》，用三分鐘快速掌握今天的天氣、科技與台灣生活重點。
-
-先來看天氣。今天開始準備迎接跨年，明天12月31日白天各地雖然會有短暫回暖，但入夜後東北風增強，北部跟東半部水氣會變多，越接近倒數會越濕冷。接著週五元旦還有大陸冷氣團南下，中部以北及東半部天氣明顯轉冷，低溫有機會降到12度左右。如果你明天晚上有出門跨年的計畫，記得一定要帶傘、把保暖外套穿夠。
-
-接著進入今天的AI與科技重點。
-第一則，根據中央社與路透社報導，隨著2027年即將到來，全球AI投資焦點正在出現轉變。過去幾年資金大多集中在晶片和資料中心等基礎建設，但現在專家指出，投資人開始把目光轉向非科技產業，特別是能靠導入AI來降低成本、提升效率的餐飲和旅遊等行業，有機會成為下一波贏家。
-第二則，回顧2026年的AI產業洗牌，端傳媒今天整理指出，有不少曾經很紅的AI產品沒能撐過今年，包括OpenAI在今年四月關閉了AI短片與社交應用Sora，情感陪伴平台Character.AI也傳出申請破產與資料出售的消息。市場正從單純看題材熱度，轉向檢驗誰真的能賺錢、真正被留下來。
-第三則，國發會今天表示，明年經濟成長雖然還是會面臨AI發展帶來的兩大變數，但整體來看，台灣在半導體與關鍵供應鏈的競爭優勢依然穩固。
-
-最後是兩則台灣生活與時事重點。
-第一則，後天就是2027年元旦，多項民生新制將正式上路。大家最關心的最低工資首度突破三萬元，月薪調升到30900元，時薪調升到205元。育兒福利也放寬，勞工產假從8週延長到14週，陪產檢及陪產假增加到14天，育嬰留職停薪也改名並放寬到子女滿九歲前。另外，全民普發現金一萬元，目前規劃在1月26日起陸續入帳。
-第二則，台北跨年交通提醒。明天12月31日晚間7點起，信義計畫區周邊將分三階段實施交通管制，一直到元旦凌晨3點。台北捷運將連續營運42小時不收班，而且元旦凌晨0點到6點，從南京三民站或台北小巨蛋站持電子票證進站，可以免費搭乘當趟捷運；桃園機場捷運也連續營運41小時。
-
-以上就是今天的《早安簡報》，祝你今天順心、跨年平安保暖，我們下一集見！
-"""
+BASE_URL = "https://duohoo.github.io/ai-morning-brief"
+MAX_EPISODES = 30
+WEEKDAY_ZH = ["一", "二", "三", "四", "五", "六", "日"]
 
 
 def create_cover(path: Path) -> None:
@@ -39,7 +30,6 @@ def create_cover(path: Path) -> None:
     img = Image.new("RGB", (size, size), "#0F172A")
     draw = ImageDraw.Draw(img)
 
-    # Warm sunrise gradient bands
     for y in range(size):
         t = y / size
         r = int(15 + t * 23)
@@ -47,7 +37,6 @@ def create_cover(path: Path) -> None:
         b = int(42 + t * 52)
         draw.line([(0, y), (size, y)], fill=(r, g, b))
 
-    # Minimalist glowing sun & sound rings
     cx, cy = size // 2, size // 2 - 40
     for radius, color in [
         (460, "#1E293B"),
@@ -57,7 +46,6 @@ def create_cover(path: Path) -> None:
     ]:
         draw.ellipse([cx - radius, cy - radius, cx + radius, cy + radius], fill=color)
 
-    # Stylized sound bars across the center
     bar_heights = [110, 190, 260, 170, 230, 130]
     bar_w = 28
     gap = 26
@@ -68,7 +56,6 @@ def create_cover(path: Path) -> None:
         y0 = cy - h // 2
         draw.rounded_rectangle([x0, y0, x0 + bar_w, y0 + h], radius=14, fill="#0F172A")
 
-    # Subtle English label (safe with built-in fonts if CJK font missing)
     font_paths = [
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
@@ -95,6 +82,19 @@ async def synthesize(text: str, output_mp3: Path, voice: str, rate: str) -> None
     await communicate.save(str(output_mp3))
 
 
+def synthesize_with_retry(text: str, output_mp3: Path, voice: str, rate: str, attempts: int = 3) -> None:
+    last_err = None
+    for attempt in range(1, attempts + 1):
+        try:
+            asyncio.run(synthesize(text, output_mp3, voice=voice, rate=rate))
+            return
+        except Exception as exc:  # noqa: BLE001
+            last_err = exc
+            if attempt < attempts:
+                time.sleep(3 * attempt)
+    raise RuntimeError(f"edge-tts failed after {attempts} attempts: {last_err}")
+
+
 def format_duration(seconds: float) -> str:
     total = int(round(seconds))
     mins, secs = divmod(total, 60)
@@ -104,22 +104,94 @@ def format_duration(seconds: float) -> str:
     return f"{mins:02d}:{secs:02d}"
 
 
-def build_rss(
+def resolve_latest_date(out_dir: Path) -> str:
+    candidates = sorted(
+        p.stem for p in out_dir.glob("20[0-9][0-9]-[0-9][0-9]-[0-9][0-9].txt")
+    )
+    if not candidates:
+        raise FileNotFoundError("No YYYY-MM-DD.txt script files found.")
+    return candidates[-1]
+
+
+def load_metadata(out_dir: Path, date_str: str, script_text: str) -> tuple[str, str, str]:
+    meta_path = out_dir / "meta" / f"{date_str}.json"
+    dt = datetime.date.fromisoformat(date_str)
+    wd = WEEKDAY_ZH[dt.weekday()]
+    default_title = f"{dt.year}/{dt.month:02d}/{dt.day:02d}（{wd}）AI日報"
+    first_line = next((line.strip() for line in script_text.splitlines() if line.strip()), "")
+    default_desc = first_line[:140] + ("…" if len(first_line) > 140 else "")
+    tz_tw = datetime.timezone(datetime.timedelta(hours=8))
+    default_pub = email.utils.format_datetime(
+        datetime.datetime(dt.year, dt.month, dt.day, 5, 30, 0, tzinfo=tz_tw)
+    )
+
+    if meta_path.exists():
+        data = json.loads(meta_path.read_text(encoding="utf-8"))
+        title = data.get("title") or default_title
+        description = data.get("description") or default_desc
+        pub_date = data.get("pub_date") or default_pub
+        return title, description, pub_date
+
+    return default_title, default_desc, default_pub
+
+
+def parse_existing_items(feed_path: Path) -> list[dict]:
+    if not feed_path.exists():
+        return []
+    tree = ET.parse(feed_path)
+    root = tree.getroot()
+    channel = root.find("channel")
+    if channel is None:
+        return []
+
+    itunes_ns = "{http://www.itunes.com/dtds/podcast-1.0.dtd}"
+    items = []
+    for elem in channel.findall("item"):
+        enclosure = elem.find("enclosure")
+        guid_el = elem.find("guid")
+        items.append(
+            {
+                "title": (elem.findtext("title") or "").strip(),
+                "description": (elem.findtext("description") or "").strip(),
+                "pubDate": (elem.findtext("pubDate") or "").strip(),
+                "guid": (guid_el.text or "").strip() if guid_el is not None else "",
+                "url": enclosure.attrib.get("url", "") if enclosure is not None else "",
+                "length": enclosure.attrib.get("length", "0") if enclosure is not None else "0",
+                "duration": (elem.findtext(f"{itunes_ns}duration") or "00:00").strip(),
+                "explicit": (elem.findtext(f"{itunes_ns}explicit") or "false").strip(),
+            }
+        )
+    return items
+
+
+def write_rss(
     feed_path: Path,
     base_url: str,
-    episode_file: str,
-    episode_size: int,
-    duration_str: str,
-    title: str,
-    description: str,
-    pub_date: datetime.datetime,
+    new_item: dict,
+    max_episodes: int = MAX_EPISODES,
 ) -> None:
     base_url = base_url.rstrip("/")
-    mp3_url = f"{base_url}/episodes/{episode_file}"
     cover_url = f"{base_url}/cover.png"
     feed_url = f"{base_url}/feed.xml"
-    rfc2822 = email.utils.format_datetime(pub_date)
     esc = saxutils.escape
+
+    existing = [it for it in parse_existing_items(feed_path) if it["guid"] != new_item["guid"]]
+    items = [new_item] + existing[: max_episodes - 1]
+    last_build = new_item["pubDate"]
+
+    item_blocks = []
+    for it in items:
+        item_blocks.append(
+            f"""    <item>
+      <title>{esc(it['title'])}</title>
+      <description>{esc(it['description'])}</description>
+      <pubDate>{esc(it['pubDate'])}</pubDate>
+      <guid isPermaLink="false">{esc(it['guid'])}</guid>
+      <enclosure url="{esc(it['url'])}" length="{esc(str(it['length']))}" type="audio/mpeg"/>
+      <itunes:duration>{esc(it['duration'])}</itunes:duration>
+      <itunes:explicit>{esc(it['explicit'])}</itunes:explicit>
+    </item>"""
+        )
 
     xml = f"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"
@@ -142,70 +214,96 @@ def build_rss(
     <itunes:category text="News">
       <itunes:category text="Daily News"/>
     </itunes:category>
-    <lastBuildDate>{esc(rfc2822)}</lastBuildDate>
-    <item>
-      <title>{esc(title)}</title>
-      <description>{esc(description)}</description>
-      <pubDate>{esc(rfc2822)}</pubDate>
-      <guid isPermaLink="false">{esc(episode_file)}</guid>
-      <enclosure url="{esc(mp3_url)}" length="{episode_size}" type="audio/mpeg"/>
-      <itunes:duration>{esc(duration_str)}</itunes:duration>
-      <itunes:explicit>false</itunes:explicit>
-    </item>
+    <lastBuildDate>{esc(last_build)}</lastBuildDate>
+{chr(10).join(item_blocks)}
   </channel>
 </rss>
 """
     feed_path.write_text(xml, encoding="utf-8")
+    ET.parse(feed_path)
+
+
+def update_index_html(index_path: Path, title: str, description: str, episode_file: str) -> None:
+    if not index_path.exists():
+        return
+    html_text = index_path.read_text(encoding="utf-8")
+    esc = saxutils.escape
+    new_block = (
+        '<div class="ep">\n'
+        f"      <h2>{esc(title)}</h2>\n"
+        f"      <p>{esc(description)}</p>\n"
+        f'      <audio controls src="episodes/{esc(episode_file)}"></audio>\n'
+        "    </div>"
+    )
+    updated, count = re.subn(
+        r'<div class="ep">.*?</div>',
+        new_block,
+        html_text,
+        count=1,
+        flags=re.DOTALL,
+    )
+    if count == 0:
+        raise RuntimeError("Could not find <div class=\"ep\"> block in index.html")
+    index_path.write_text(updated, encoding="utf-8")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--out-dir", default="/home/antigravity/morning-briefing")
-    parser.add_argument("--base-url", default="https://duohoo.github.io/ai-morning-brief")
+    parser.add_argument("--out-dir", default=".")
+    parser.add_argument("--base-url", default=BASE_URL)
     parser.add_argument("--voice", default=DEFAULT_VOICE)
     parser.add_argument("--rate", default=DEFAULT_RATE)
-    parser.add_argument("--date", default="2026-12-30")
+    parser.add_argument("--date", default="")
     args = parser.parse_args()
 
-    out_dir = Path(args.out_dir)
+    out_dir = Path(args.out_dir).resolve()
+    date_str = args.date.strip() or resolve_latest_date(out_dir)
+
     episodes_dir = out_dir / "episodes"
     episodes_dir.mkdir(parents=True, exist_ok=True)
 
-    script_path = out_dir / f"{args.date}.txt"
+    script_path = out_dir / f"{date_str}.txt"
     if not script_path.exists():
-        script_path.write_text(SAMPLE_SCRIPT.strip() + "\n", encoding="utf-8")
+        raise FileNotFoundError(f"Script file not found: {script_path}")
     text = script_path.read_text(encoding="utf-8").strip()
 
     cover_path = out_dir / "cover.png"
-    create_cover(cover_path)
+    if not cover_path.exists():
+        create_cover(cover_path)
 
-    episode_filename = f"{args.date}.mp3"
+    episode_filename = f"{date_str}.mp3"
     mp3_path = episodes_dir / episode_filename
-    asyncio.run(synthesize(text, mp3_path, voice=args.voice, rate=args.rate))
+    synthesize_with_retry(text, mp3_path, voice=args.voice, rate=args.rate)
 
     audio = MP3(str(mp3_path))
-    duration_sec = audio.info.length
-    duration_str = format_duration(duration_sec)
+    duration_str = format_duration(audio.info.length)
     size_bytes = mp3_path.stat().st_size
 
-    tz_tw = datetime.timezone(datetime.timedelta(hours=8))
-    pub_dt = datetime.datetime(2026, 12, 30, 8, 0, 0, tzinfo=tz_tw)
+    title, description, pub_date = load_metadata(out_dir, date_str, text)
+    base_url = args.base_url.rstrip("/")
+
+    new_item = {
+        "title": title,
+        "description": description,
+        "pubDate": pub_date,
+        "guid": episode_filename,
+        "url": f"{base_url}/episodes/{episode_filename}",
+        "length": str(size_bytes),
+        "duration": duration_str,
+        "explicit": "false",
+    }
 
     feed_path = out_dir / "feed.xml"
-    build_rss(
-        feed_path=feed_path,
-        base_url=args.base_url,
-        episode_file=episode_filename,
-        episode_size=size_bytes,
-        duration_str=duration_str,
-        title="2026/12/30（三）AI日報｜跨年天氣、元旦新制、AI投資新焦點",
-        description="今日重點：跨年夜轉濕冷與元旦冷氣團、AI投資轉向非科技應用、2026 AI產品洗牌、2027元旦新制與台北跨年交通管制。",
-        pub_date=pub_dt,
-    )
+    write_rss(feed_path, base_url=base_url, new_item=new_item)
 
-    print(f"MP3: {mp3_path} ({size_bytes} bytes, {duration_str})")
-    print(f"Cover: {cover_path}")
-    print(f"RSS: {feed_path}")
+    index_path = out_dir / "index.html"
+    update_index_html(index_path, title=title, description=description, episode_file=episode_filename)
+
+    print(f"DATE={date_str}")
+    print(f"MP3={mp3_path}")
+    print(f"SIZE={size_bytes}")
+    print(f"DURATION={duration_str}")
+    print(f"TITLE={title}")
 
 
 if __name__ == "__main__":
