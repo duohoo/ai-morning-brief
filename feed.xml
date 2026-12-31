@@ -19,7 +19,16 @@
     <itunes:category text="News">
       <itunes:category text="Daily News"/>
     </itunes:category>
-    <lastBuildDate>Thu, 31 Dec 2026 07:48:00 +0800</lastBuildDate>
+    <lastBuildDate>Fri, 01 Jan 2027 05:15:00 +0800</lastBuildDate>
+    <item>
+      <title>2027/01/01（週五）AI日報｜元旦冷氣團濕冷探10度、OpenAI不排除自建晶圓廠、SK海力士70億美元掃貨與元旦新制上路</title>
+      <description>今日重點：元旦大陸冷氣團南下北東濕冷、OpenAI評估自建晶圓廠、SK海力士砸近70億美元向ASML採購微影設備、CES 2027 AI裝置熱潮、最低工資與文化幣等元旦新制上路及連假國道疏運提醒。</description>
+      <pubDate>Fri, 01 Jan 2027 05:15:00 +0800</pubDate>
+      <guid isPermaLink="false">2027-01-01.mp3</guid>
+      <enclosure url="https://duohoo.github.io/ai-morning-brief/episodes/2027-01-01.mp3" length="1051632" type="audio/mpeg"/>
+      <itunes:duration>02:55</itunes:duration>
+      <itunes:explicit>false</itunes:explicit>
+    </item>
     <item>
       <title>2026/12/31（週四）AI日報｜跨年夜北東轉雨、Gemini模型程式碼遭竊、TPU產能與銀行合併提醒</title>
       <description>今日重點：跨年夜北東轉雨與元旦冷氣團、Google證實Gemini 4程式碼遭竊、SpaceX遭爆蒸餾Claude訓練Grok、Google 2027年TPU產量估追平輝達、北捷42小時不收班交管與四銀行元旦合併停機及新制上路。</description>
