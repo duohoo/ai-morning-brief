@@ -18,7 +18,7 @@ from mutagen.mp3 import MP3
 from PIL import Image, ImageDraw, ImageFont
 
 DEFAULT_VOICE = "zh-TW-HsiaoChenNeural"
-DEFAULT_RATE = "+8%"
+DEFAULT_RATE = "+0%"
 BASE_URL = "https://duohoo.github.io/ai-morning-brief"
 MAX_EPISODES = 30
 WEEKDAY_ZH = ["一", "二", "三", "四", "五", "六", "日"]
